@@ -1,0 +1,5 @@
+# Private settings and saved copies stay on the Pi and never go to GitHub
+config.json
+cache/
+.venv/
+__pycache__/

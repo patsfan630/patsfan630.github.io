@@ -1,0 +1,3 @@
+# Calendar-reading tools used by dashboard.py (installed by install.sh)
+icalendar>=6,<8
+recurring-ical-events>=3,<4

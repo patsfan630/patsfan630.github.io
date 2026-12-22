@@ -1,0 +1,134 @@
+/* ════════════════════════════════════════════════════════════════════════
+   FAMILY DASHBOARD — look and layout
+
+   Every size is in "rem", and one rem is 1/120 of the screen's width
+   (16 pixels on a 1920-wide TV). So the whole page scales to fit a 720p,
+   1080p or 4K screen without any other change.
+════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* daytime colours */
+  --bg: #EDF0F4;  --surface: #FFFFFF;  --surface2: #E8EBEF;
+  --text: #16202B;  --muted: #5B6776;  --dim: #8A95A3;
+  --border: #DDE3EA;  --line: #E6EAEF;
+  --today: #1A5FB4;  --today-tint: rgba(26, 95, 180, 0.07);
+  --now: #C5221F;  --ok: #2E7D32;  --warn: #A64B00;  --rain: #1A5FB4;
+  /* names the carried-over sports cards expect */
+  --blue: #1A5FB4;  --blue-dim: rgba(26, 95, 180, 0.1);
+}
+html.dark-mode {
+  /* evening colours */
+  --bg: #0E141B;  --surface: #18212B;  --surface2: #222C38;
+  --text: #E8EDF2;  --muted: #9AA7B5;  --dim: #6B7887;
+  --border: #2A3542;  --line: #232D38;
+  --today: #1A5FB4;  --today-tint: rgba(90, 150, 230, 0.13);
+  --now: #FF6B5E;  --ok: #5BD08A;  --warn: #F5B454;  --rain: #8AB4F8;
+  --blue: #4F8EF7;  --blue-dim: rgba(79, 142, 247, 0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: calc(100vw / 120); }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 1rem; line-height: 1.4;
+  cursor: none;                       /* nobody is holding a mouse */
+}
+
+.screen { width: 100vw; height: 100vh; padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ── top bar ─────────────────────────────────────────────────────────── */
+.topbar { flex: none; height: 4.5rem; display: flex; align-items: center; justify-content: space-between; }
+.clock-block { display: flex; align-items: center; gap: 1.75rem; }
+.clock { font-size: 4.5rem; font-weight: 500; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.clock-day { font-size: 1.75rem; font-weight: 600; line-height: 2.125rem; }
+.clock-date { font-size: 1.375rem; line-height: 1.75rem; color: var(--muted); }
+
+.status { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 1rem; border-radius: 1.25rem;
+          background: var(--surface); font-size: 1rem; line-height: 1.375rem; white-space: nowrap; }
+.status-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--dim); flex: none; }
+.status.ok .status-dot { background: var(--ok); }
+.status.warn { color: var(--warn); font-weight: 600; }
+.status.warn .status-dot { background: var(--warn); }
+
+/* ── page layout ─────────────────────────────────────────────────────── */
+.main { flex: 1; min-height: 0; display: flex; gap: 1.25rem; }
+.card { background: var(--surface); border-radius: 1rem; }
+.card-title { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); }
+.side { width: 31.25rem; flex: none; display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; }
+
+/* ── calendar ────────────────────────────────────────────────────────── */
+.cal { flex: 1; min-width: 0; padding: 1rem 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.cal-row { display: flex; align-items: center; }
+.cal-gutter { width: 3.75rem; flex: none; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em;
+              line-height: 1.3; color: var(--muted); }
+.cal-cols { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+
+.cal-day { height: 3.75rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cal-day-name { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); }
+.cal-day-num { font-size: 1.75rem; font-weight: 500; line-height: 2rem; }
+.cal-day.today { justify-self: center; width: 9.5rem; border-radius: 0.875rem; background: var(--today); color: #fff; }
+.cal-day.today .cal-day-name { color: #fff; }
+.cal-day.today .cal-day-num { font-weight: 600; }
+
+.cal-allday { row-gap: 0.25rem; min-height: 1.625rem; grid-auto-rows: 1.625rem; }
+.cal-bar { margin: 0 0.1875rem; padding: 0 0.625rem; border-radius: 0.8125rem; color: #fff;
+           font-size: 0.9375rem; font-weight: 500; line-height: 1.625rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-bar.from-before { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.cal-bar.runs-on { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+
+.cal-body { flex: 1; min-height: 0; align-items: stretch; position: relative; }
+.cal-hours { position: relative; }
+.cal-hour { position: absolute; right: 0.625rem; font-size: 0.875rem; font-weight: 400; letter-spacing: 0; line-height: 1; transform: translateY(-0.1rem); }
+.cal-grid { position: relative; border-top: 1px solid var(--border); border-right: 1px solid var(--border);
+            background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
+            background-size: 100% calc(100% / var(--hours, 15)); }
+.cal-col { position: relative; border-left: 1px solid var(--border); min-height: 0; }
+.cal-col.today { background: var(--today-tint); }
+
+.cal-event { position: absolute; padding: 0.0625rem 0.375rem; border-radius: 0.375rem; color: #fff;
+             font-size: 1rem; line-height: 1.25rem; overflow: hidden; overflow-wrap: anywhere; border: 1px solid var(--surface); }
+.cal-event b { font-weight: 600; white-space: nowrap; }
+.cal-event.short { padding-top: 0; padding-bottom: 0; white-space: nowrap; text-overflow: ellipsis; }
+.cal-event.from-before { border-top-left-radius: 0; border-top-right-radius: 0; }
+.cal-event.runs-on { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+.cal-now { position: absolute; left: 0; right: 0; height: 0.125rem; background: var(--now); z-index: 3; }
+.cal-now::before { content: ''; position: absolute; left: -0.375rem; top: -0.3125rem; width: 0.75rem; height: 0.75rem;
+                   border-radius: 50%; background: var(--now); }
+
+.cal-message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+               padding: 2rem 6rem; font-size: 1.5rem; line-height: 2.125rem; color: var(--muted); background: var(--surface); z-index: 4; }
+.cal-message[hidden] { display: none; }
+
+/* ── weather ─────────────────────────────────────────────────────────── */
+.wx { flex: none; padding: 1.25rem 1.5rem; }
+.wx-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.875rem; }
+.wx-place { font-size: 1rem; color: var(--muted); }
+.wx-now { display: flex; align-items: center; gap: 1rem; height: 4rem; margin-bottom: 1rem; }
+.wx-now svg { width: 3.5rem; height: 3.5rem; flex: none; }
+.wx-temp { font-size: 4rem; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.wx-desc { font-size: 1.375rem; font-weight: 500; line-height: 1.75rem; }
+.wx-feels { font-size: 1rem; line-height: 1.375rem; color: var(--muted); }
+.wx-strip { display: grid; }
+.wx-strip.hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.wx-strip.days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wx-slot { text-align: center; }
+.wx-slot svg { display: block; width: 1.5rem; height: 1.5rem; margin: 0.25rem auto; }
+.wx-slot-name { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.125rem; color: var(--muted); }
+.wx-slot-temp { font-size: 1.25rem; font-weight: 500; line-height: 1.625rem; }
+.wx-slot-temp span { color: var(--muted); }
+.wx-slot-rain { font-size: 0.875rem; line-height: 1.125rem; color: var(--muted); }
+.wx-slot-rain.likely { font-weight: 600; color: var(--rain); }
+.wx-rule { height: 1px; background: var(--border); margin: 0.875rem 0; }
+.wx-note { padding: 2rem 0; text-align: center; font-size: 1.125rem; color: var(--muted); }
+
+/* ── sports (the cards themselves are styled in sports.css) ──────────── */
+.sports { flex: 1; min-height: 0; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; overflow: hidden; }
+.sports-head { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+#carousel-dots { display: flex; gap: 0.375rem; align-items: center; }
+#carousel-dots .carousel-dot { width: 0.5rem; height: 0.5rem; border: 0; cursor: default; }
+#carousel-dots .carousel-dot { background: var(--dim); opacity: 0.45; }
+#carousel-dots .carousel-dot.active { background: var(--text); opacity: 1; }
+#scores-wrap { flex: 1; min-height: 0; overflow: hidden; }

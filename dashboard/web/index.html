@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sports.css">
+</head>
+<body>
+
+<div class="screen">
+
+  <!-- Top bar: clock, date and the "last updated" marker -->
+  <header class="topbar">
+    <div class="clock-block">
+      <h1 class="clock" id="clock">&ndash;:&ndash;&ndash;</h1>
+      <div>
+        <div class="clock-day" id="clock-day">&nbsp;</div>
+        <div class="clock-date" id="clock-date">&nbsp;</div>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status-text">Starting up&hellip;</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- Calendar: this week and next week, taking turns -->
+    <section class="card cal" aria-label="Calendar">
+      <div class="cal-row cal-head">
+        <div class="cal-gutter" id="cal-week-label">THIS<br>WEEK</div>
+        <div class="cal-cols" id="cal-days"></div>
+      </div>
+      <div class="cal-row cal-allday-row">
+        <div class="cal-gutter">ALL<br>DAY</div>
+        <div class="cal-cols cal-allday" id="cal-allday"></div>
+      </div>
+      <div class="cal-row cal-body">
+        <div class="cal-gutter cal-hours" id="cal-hours"></div>
+        <div class="cal-cols cal-grid" id="cal-grid"></div>
+        <div class="cal-message" id="cal-message" hidden></div>
+      </div>
+    </section>
+
+    <!-- Right-hand side: weather on top, sports below -->
+    <aside class="side">
+      <section class="card wx" id="wx" aria-label="Weather">
+        <div class="wx-note">Loading weather&hellip;</div>
+      </section>
+
+      <section class="card sports" aria-label="Sports">
+        <div class="sports-head">
+          <h2 class="card-title">SPORTS</h2>
+          <div id="carousel-dots"></div>
+        </div>
+        <div id="scores-wrap">
+          <div class="score-loading"><span class="spinner"></span></div>
+        </div>
+      </section>
+    </aside>
+
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script src="sports.js"></script>
+</body>
+</html>
