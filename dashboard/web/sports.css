@@ -1,0 +1,128 @@
+/* Sports cards: carried over unchanged from the original page (index.html in
+   the repository root). Sizes are in pixels; app.js scales the whole card to
+   suit the screen. */
+.score-loading { font-size:14px; color:var(--muted); text-align:center; padding:10px 0; }
+.score-card { border-radius:10px; overflow:hidden; }
+.score-card.mlb { background:#fef2f2; border:0.5px solid rgba(189,48,57,0.25); }
+.score-card.mlb .sc-header { background:#bd3039; padding:6px 12px; display:flex; justify-content:space-between; align-items:center; }
+.score-card.mlb .sc-league-label { font-size:15px; font-weight:700; color:#fff; }
+.score-card.mlb .sc-status { font-size:12px; color:rgba(255,255,255,0.85); font-family:'DM Mono',monospace; }
+.score-card.mlb .sc-body { padding:4px 0; }
+.score-card.mlb .sc-team { display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-bottom:0.5px solid rgba(0,0,0,0.07); }
+.score-card.mlb .sc-team:last-of-type { border-bottom:none; }
+.score-card.mlb .sc-abbr { font-size:15px; font-weight:500; color:#111; }
+.score-card.mlb .sc-score { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; color:#aaa; }
+.score-card.mlb .sc-score.winner { color:#bd3039; }
+html.dark-mode .score-card.mlb { background:#1a0d0d; border-color:rgba(189,48,57,0.3); }
+html.dark-mode .score-card.mlb .sc-abbr { color:#e8d8d8; }
+html.dark-mode .score-card.mlb .sc-score { color:#664444; }
+html.dark-mode .score-card.mlb .sc-score.winner { color:#e06060; }
+.sc-series { padding:3px 12px; font-size:11px; font-weight:500; text-align:center; color:#fff; letter-spacing:0.03em; }
+
+/* Linescore */
+.sc-linescore { margin:4px 12px 6px; overflow-x:auto; }
+.sc-linescore table { width:100%; border-collapse:collapse; font-family:'DM Mono',monospace; font-size:11px; }
+.sc-linescore th { color:var(--muted); font-weight:400; text-align:center; padding:2px 4px; min-width:18px; border-bottom:0.5px solid var(--border); }
+.sc-linescore th.sc-ls-team { text-align:left; min-width:36px; padding-left:0; }
+.sc-linescore td { text-align:center; padding:3px 4px; color:var(--text); }
+.sc-linescore td.sc-ls-team { text-align:left; font-family:'DM Sans',sans-serif; font-size:11px; font-weight:500; color:var(--muted); padding-left:0; }
+.sc-linescore td.sc-ls-cur { background:var(--blue-dim); color:var(--blue); font-weight:500; border-radius:3px; }
+.sc-linescore td.sc-ls-total { font-weight:600; color:var(--text); border-left:0.5px solid var(--border); }
+.sc-linescore td.sc-ls-winner { color:#bd3039; }
+html.dark-mode .sc-linescore td.sc-ls-winner { color:#e06060; }
+
+/* Probable pitchers */
+.sc-probables { margin:0 12px 4px; padding:6px 0 2px; border-top:0.5px solid var(--border); }
+.sc-probables-label { font-size:10px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+.sc-probable-row { display:flex; align-items:center; gap:6px; font-size:11px; padding:3px 0; border-bottom:0.5px solid var(--border); }
+.sc-probable-row:last-child { border-bottom:none; }
+.sc-probable-team { font-size:10px; font-weight:700; color:var(--muted); background:var(--surface2); padding:1px 5px; border-radius:3px; flex-shrink:0; min-width:30px; text-align:center; font-family:'DM Mono',monospace; }
+.sc-probable-name { color:var(--text); font-weight:500; flex:1; }
+.sc-probable-stat { color:var(--dim); font-family:'DM Mono',monospace; font-size:10px; }
+.sc-probable-record { color:var(--muted); font-family:'DM Mono',monospace; font-size:10px; }
+
+/* Live situation */
+.sc-live { margin:0 12px 6px; padding:6px 0 4px; border-top:0.5px solid var(--border); }
+.sc-inning-label { font-size:11px; font-weight:600; color:var(--text); }
+
+/* Decisions */
+.sc-decisions { margin:4px 12px 4px; border-top:0.5px solid var(--border); padding-top:5px; }
+
+/* NFL card (Patriots) — primary navy #002a5c */
+.score-card.nfl { background:#eef2f8; border:0.5px solid rgba(0,42,92,0.22); }
+.score-card.nfl .sc-header { background:#002a5c; padding:6px 12px; display:flex; justify-content:space-between; align-items:center; }
+.score-card.nfl .sc-league-label { font-size:15px; font-weight:700; color:#fff; }
+.score-card.nfl .sc-status { font-size:12px; color:rgba(255,255,255,0.88); font-family:'DM Mono',monospace; }
+.score-card.nfl .sc-body { padding:4px 0; }
+.score-card.nfl .sc-team { display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-bottom:0.5px solid rgba(0,0,0,0.07); }
+.score-card.nfl .sc-team:last-of-type { border-bottom:none; }
+.score-card.nfl .sc-team.has-ball { background:rgba(0,42,92,0.07); }
+.score-card.nfl .sc-abbr { font-size:15px; font-weight:500; color:#111; display:flex; align-items:center; gap:6px; }
+.score-card.nfl .sc-score { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; color:#aaa; }
+.score-card.nfl .sc-score.winner { color:#002a5c; }
+html.dark-mode .score-card.nfl { background:#0a1526; border-color:rgba(70,120,190,0.3); }
+html.dark-mode .score-card.nfl .sc-abbr { color:#d6e2f2; }
+html.dark-mode .score-card.nfl .sc-score { color:#4a5a70; }
+html.dark-mode .score-card.nfl .sc-score.winner { color:#7ba7e0; }
+html.dark-mode .score-card.nfl .sc-team.has-ball { background:rgba(90,140,210,0.13); }
+/* NFL upcoming info rows + live situation bar */
+.sc-nfl-info { margin:2px 12px 8px; display:flex; flex-direction:column; gap:6px; padding-top:7px; }
+.sc-nfl-row { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text); line-height:1.3; }
+.sc-nfl-row svg { flex-shrink:0; color:var(--muted); }
+.sc-nfl-row .sub { color:var(--muted); font-size:11px; }
+.sc-nfl-situation { margin:2px 12px 8px; padding:6px 10px; background:rgba(0,42,92,0.07); border-radius:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+html.dark-mode .sc-nfl-situation { background:rgba(90,140,210,0.13); }
+.sc-nfl-dd { font-size:12px; font-weight:600; color:var(--text); }
+.sc-nfl-poss { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; display:flex; align-items:center; gap:5px; }
+
+/* Next-game line — shown under a card once its game is complete (Final) */
+.sc-next-game { margin:2px 12px 8px; padding:7px 0 2px; border-top:0.5px solid var(--border); display:flex; flex-direction:column; gap:6px; }
+.sc-next-game-label { font-size:10px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); }
+.sc-next-game-row { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text); line-height:1.3; }
+.sc-next-game-row svg { flex-shrink:0; color:var(--muted); }
+.sc-next-game-row .sub { color:var(--muted); font-size:11px; }
+/* Final Red Sox card alternates the pitcher decisions with the next-game line (15s each). */
+.sc-alt-pane[hidden] { display:none; }
+
+/* NBA card (Celtics) — primary green #007a33 */
+.score-card.nba { background:#eef5f0; border:0.5px solid rgba(0,122,51,0.22); }
+.score-card.nba .sc-header { background:#007a33; padding:6px 12px; display:flex; justify-content:space-between; align-items:center; }
+.score-card.nba .sc-league-label { font-size:15px; font-weight:700; color:#fff; }
+.score-card.nba .sc-status { font-size:12px; color:rgba(255,255,255,0.88); font-family:'DM Mono',monospace; }
+.score-card.nba .sc-body { padding:4px 0; }
+.score-card.nba .sc-team { display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-bottom:0.5px solid rgba(0,0,0,0.07); }
+.score-card.nba .sc-team:last-of-type { border-bottom:none; }
+.score-card.nba .sc-abbr { font-size:15px; font-weight:500; color:#111; }
+.score-card.nba .sc-score { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; color:#aaa; }
+.score-card.nba .sc-score.winner { color:#007a33; }
+.score-card.nba .sc-linescore td.sc-ls-winner { color:#007a33; }
+html.dark-mode .score-card.nba { background:#0a1a10; border-color:rgba(45,150,90,0.3); }
+html.dark-mode .score-card.nba .sc-abbr { color:#d6ecdd; }
+html.dark-mode .score-card.nba .sc-score { color:#4a6a55; }
+html.dark-mode .score-card.nba .sc-score.winner { color:#5dca7a; }
+html.dark-mode .score-card.nba .sc-linescore td.sc-ls-winner { color:#5dca7a; }
+
+/* NHL card (Bruins) — primary black/gold #FFB81C */
+.score-card.nhl { background:#f5f0e6; border:0.5px solid rgba(0,0,0,0.22); }
+.score-card.nhl .sc-header { background:#000000; padding:6px 12px; display:flex; justify-content:space-between; align-items:center; }
+.score-card.nhl .sc-league-label { font-size:15px; font-weight:700; color:#FFB81C; }
+.score-card.nhl .sc-status { font-size:12px; color:rgba(255,255,255,0.88); font-family:'DM Mono',monospace; }
+.score-card.nhl .sc-body { padding:4px 0; }
+.score-card.nhl .sc-team { display:flex; justify-content:space-between; align-items:center; padding:5px 12px; border-bottom:0.5px solid rgba(0,0,0,0.07); }
+.score-card.nhl .sc-team:last-of-type { border-bottom:none; }
+.score-card.nhl .sc-abbr { font-size:15px; font-weight:500; color:#111; }
+.score-card.nhl .sc-score { font-family:'DM Mono',monospace; font-size:26px; font-weight:500; color:#aaa; }
+.score-card.nhl .sc-score.winner { color:#000000; }
+.score-card.nhl .sc-linescore td.sc-ls-winner { color:#c99a1f; }
+html.dark-mode .score-card.nhl { background:#141414; border-color:rgba(255,184,28,0.3); }
+html.dark-mode .score-card.nhl .sc-abbr { color:#f5e6c8; }
+html.dark-mode .score-card.nhl .sc-score { color:#6a5a35; }
+html.dark-mode .score-card.nhl .sc-score.winner { color:#FFB81C; }
+html.dark-mode .score-card.nhl .sc-linescore td.sc-ls-winner { color:#FFB81C; }
+
+/* Carousel */
+.carousel-dot { width:6px; height:6px; border-radius:50%; background:var(--surface2); border:0.5px solid var(--border); cursor:pointer; transition:background 0.2s; flex-shrink:0; }
+.carousel-dot.active { background:var(--muted); }
+
+.spinner { width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--blue); border-radius:50%; animation:spin 0.8s linear infinite; display:inline-block; vertical-align:middle; }
+@keyframes spin { to { transform:rotate(360deg); } }

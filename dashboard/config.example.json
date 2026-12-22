@@ -1,0 +1,35 @@
+{
+  "timezone": "America/New_York",
+
+  "calendars": [
+    { "name": "Calendar 1",   "color": "#7B1FA2", "url": "PASTE-PRIVATE-LINK-HERE" },
+    { "name": "Family",       "color": "#5C6BC0", "url": "PASTE-PRIVATE-LINK-HERE" },
+    { "name": "Imported",     "color": "#3949AB", "url": "PASTE-PRIVATE-LINK-HERE" },
+    { "name": "Calendar 5",   "color": "#AD1457", "url": "PASTE-PRIVATE-LINK-HERE" },
+    { "name": "US Holidays",  "color": "#2E7D32", "url": "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics" }
+  ],
+
+  "calendar": {
+    "first_hour": 7,
+    "last_hour": 22,
+    "rotate_seconds": 30
+  },
+
+  "weather": {
+    "latitude": 40.88,
+    "longitude": -73.91,
+    "label": "Bronx, NY"
+  },
+
+  "display": {
+    "light_from": "07:00",
+    "dark_from": "19:00"
+  },
+
+  "tv": {
+    "enabled": true,
+    "on_at": "07:00",
+    "off_at": "22:30",
+    "method": "cec"
+  }
+}
