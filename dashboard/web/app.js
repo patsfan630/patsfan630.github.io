@@ -400,10 +400,11 @@ function weatherInfo(code, isDay) {
 }
 const whole = n => (n == null || isNaN(n)) ? '–' : String(Math.round(n));
 
-function weatherSlot(name, info, tempHTML, rain) {
+function weatherSlot(name, info, temp, rain, low) {
   const chance = Math.round(rain || 0);
   return `<div class="wx-slot"><div class="wx-slot-name">${name}</div>${info.svg}`
-       + `<div class="wx-slot-temp">${tempHTML}</div>`
+       + `<div class="wx-slot-temp">${whole(temp)}&deg;</div>`
+       + (low === undefined ? '' : `<div class="wx-slot-low">${whole(low)}&deg;</div>`)
        + `<div class="wx-slot-rain${chance >= 30 ? ' likely' : ''}">${chance}%</div></div>`;
 }
 
@@ -425,7 +426,7 @@ function renderWeather() {
     const h = +t.slice(11, 13);
     hoursHTML += weatherSlot(`${h % 12 || 12} ${h >= 12 ? 'PM' : 'AM'}`,
       weatherInfo(d.hourly.weather_code[i], (d.hourly.is_day || [])[i] !== 0),
-      `${whole(d.hourly.temperature_2m[i])}&deg;`, (d.hourly.precipitation_probability || [])[i]);
+      d.hourly.temperature_2m[i], (d.hourly.precipitation_probability || [])[i]);
     shown++;
   });
 
@@ -436,8 +437,7 @@ function renderWeather() {
     const [y, m, day] = t.split('-').map(Number);
     daysHTML += weatherSlot(DAYS3[new Date(Date.UTC(y, m - 1, day)).getUTCDay()],
       weatherInfo(d.daily.weather_code[i], true),
-      `${whole(d.daily.temperature_2m_max[i])}&deg; <span>/ ${whole(d.daily.temperature_2m_min[i])}&deg;</span>`,
-      (d.daily.precipitation_probability_max || [])[i]);
+      d.daily.temperature_2m_max[i], (d.daily.precipitation_probability_max || [])[i], d.daily.temperature_2m_min[i]);
     shown++;
   });
 
@@ -453,11 +453,23 @@ function renderWeather() {
 /* ════════════════════════════════════════════════════════════════════════
    START-UP
 ════════════════════════════════════════════════════════════════════════ */
+// The carried-over sports cards are sized in pixels. Enlarge each one as far as it
+// will go without anything being cut off: up to 1.4 times the original size, less
+// for a card that needs the width or height (a baseball inning-by-inning table,
+// for example), and never below the original size.
+const SPORTS_BIGGEST = 1.4, SPORTS_SMALLEST = 1;
 function fitSportsCard() {
-  // The carried-over sports cards are sized in pixels; scale them with the screen.
-  $('scores-wrap').style.zoom = window.innerWidth / 1920;
+  const wrap = $('scores-wrap'), screenScale = window.innerWidth / 1920;
+  for (let size = SPORTS_BIGGEST; ; size -= 0.05) {
+    wrap.style.zoom = screenScale * size;
+    const tooWide = [...wrap.querySelectorAll('.sc-linescore')].some(t => t.scrollWidth > t.clientWidth + 1);
+    const tooTall = wrap.scrollHeight > wrap.clientHeight + 1;
+    if ((!tooWide && !tooTall) || size - 0.05 < SPORTS_SMALLEST - 0.001) break;
+  }
 }
 window.addEventListener('resize', () => { fitSportsCard(); fitEventText(); });
+// Refit whenever the card on show changes (a new team's turn, or fresh scores).
+new MutationObserver(fitSportsCard).observe($('scores-wrap'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 fitSportsCard();
 
 tick();
