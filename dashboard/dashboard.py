@@ -13,7 +13,8 @@ Runs on the Raspberry Pi next to the TV. It does four jobs:
 Usage:
     python3 dashboard.py            start the helper (what the Pi runs all day)
     python3 dashboard.py check      test the settings file and each calendar link
-    python3 dashboard.py tv off     switch the TV off now (to test the TV control)
+    python3 dashboard.py tv check   find out whether the Pi can control the TV
+    python3 dashboard.py tv off     switch the TV off now
     python3 dashboard.py tv on      switch the TV on now
 
 Settings live in config.json next to this file (see config.example.json).
@@ -25,6 +26,7 @@ import functools
 import hashlib
 import json
 import logging
+import logging.handlers
 import os
 import re
 import subprocess
@@ -73,8 +75,8 @@ DEFAULTS = {
         "on_at": "07:00",
         "off_at": "22:30",
         "method": "cec",          # "cec" (HDMI control) or "screen" (stop sending a picture)
-        "cec_device": "/dev/cec0",
-        "screen_output": "HDMI-A-1",
+        "cec_device": "auto",     # "auto" tries each HDMI socket; or name one, e.g. "/dev/cec1"
+        "screen_output": "auto",  # "auto" finds the screen; or name one, e.g. "HDMI-A-1"
         "on_command": None,       # optional: replace the built-in commands
         "off_command": None,
     },
@@ -464,38 +466,146 @@ def tv_should_be_on(now_minutes, on_at, off_at):
     return now_minutes >= on_at or now_minutes < off_at      # e.g. on at 18:00, off at 02:00
 
 
-def tv_commands(cfg, state):
-    """The commands that switch the TV on or off, as lists ready to run."""
-    tv = cfg["tv"]
-    custom = tv.get(f"{state}_command")
-    if custom:
-        return [custom if isinstance(custom, list) else ["sh", "-c", str(custom)]]
-    if tv["method"] == "screen":
-        return [["wlr-randr", "--output", tv["screen_output"], f"--{state}"]]
-    device = tv["cec_device"]
-    action = "--image-view-on" if state == "on" else "--standby"
-    return [
-        ["cec-ctl", "-d", device, "--playback"],           # introduce the Pi to the TV
-        ["cec-ctl", "-d", device, "--to", "0", action],    # device 0 is always the TV
-    ]
+# Words the HDMI-control tool prints when a signal was sent but the TV did not take it.
+CEC_FAILURES = ("Not Acknowledged", "Arbitration Lost", "Low Drive", "Timeout", "Aborted", ", Error")
 
 
-def switch_tv(cfg, state):
-    """Run the on/off commands. Returns (worked, message)."""
+def _run(command, timeout=20):
+    """Run one command. Returns (exit code, everything it printed); exit code None = could not run."""
     env = dict(os.environ)
     env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     env.setdefault("WAYLAND_DISPLAY", "wayland-0")
-    for command in tv_commands(cfg, state):
-        try:
-            done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=20)
-        except FileNotFoundError:
-            return False, f"the program '{command[0]}' is not installed"
-        except subprocess.TimeoutExpired:
-            return False, f"'{command[0]}' did not answer in time"
-        if done.returncode != 0:
-            detail = (done.stderr or done.stdout or "").strip().splitlines()
-            return False, f"'{' '.join(command)}' failed: {detail[-1] if detail else 'no details'}"
-    return True, f"TV switched {state}"
+    try:
+        done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return None, f"the program '{command[0]}' is not installed"
+    except subprocess.TimeoutExpired:
+        return None, f"'{command[0]}' did not answer in time"
+    return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+
+def _last_line(text):
+    lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    return lines[-1] if lines else "no details"
+
+
+def cec_devices(cfg):
+    """The HDMI-control devices to try: the one named in the settings, or every socket the Pi has."""
+    named = str(cfg["tv"].get("cec_device") or "auto")
+    if named != "auto":
+        return [named]
+    return sorted(str(p) for p in Path("/dev").glob("cec[0-9]*"))
+
+
+def cec_send(device, action, run=_run):
+    """Send one HDMI-control signal to the TV through one socket.
+
+    `action` is "--standby", "--image-view-on" or "--poll" (just "are you there?").
+    Returns (worked, plain-language reason). "Worked" means the TV acknowledged
+    the signal, not merely that it was sent.
+    """
+    code, out = run(["cec-ctl", "-d", device, "--playback"])        # introduce the Pi to the TV
+    if code is None:
+        return False, out
+    if code != 0:
+        return False, f"could not use {device}: {_last_line(out)}"
+    address = re.search(r"Physical Address\s*:\s*([0-9a-fA-F.]+)", out)
+    if address and address.group(1).lower() == "f.f.f.f":
+        return False, f"no screen is plugged into the HDMI socket behind {device}"
+    code, out = run(["cec-ctl", "-d", device, "-s", "--to", "0", action])   # device 0 is always the TV
+    if code is None:
+        return False, out
+    if code != 0:
+        return False, f"sending through {device} failed: {_last_line(out)}"
+    if any(word in out for word in CEC_FAILURES):
+        return False, (f"the signal was sent through {device} but the TV did not answer. "
+                       "HDMI control is probably switched off in the TV's own menu")
+    return True, f"the TV answered through {device}"
+
+
+def screen_outputs(cfg, run=_run):
+    """Names of the screens to blank: the one in the settings, or every one the Pi reports."""
+    named = str(cfg["tv"].get("screen_output") or "auto")
+    if named != "auto":
+        return [named], None
+    code, out = run(["wlr-randr"])
+    if code is None:
+        return [], out
+    if code != 0:
+        return [], f"could not list the screens: {_last_line(out)}"
+    names = [line.split()[0] for line in out.splitlines() if line and not line[0].isspace()]
+    return names, (None if names else "no screen was found")
+
+
+def switch_tv(cfg, state, run=_run):
+    """Switch the TV on or off. Returns (worked, message)."""
+    tv = cfg["tv"]
+    custom = tv.get(f"{state}_command")
+    if custom:
+        command = custom if isinstance(custom, list) else ["sh", "-c", str(custom)]
+        code, out = run(command)
+        if code is None:
+            return False, out
+        if code != 0:
+            return False, f"'{' '.join(command)}' failed: {_last_line(out)}"
+        return True, f"Ran the {state} command from the settings file"
+
+    if tv["method"] == "screen":
+        outputs, problem = screen_outputs(cfg, run)
+        if problem:
+            return False, problem
+        for output in outputs:
+            code, out = run(["wlr-randr", "--output", output, f"--{state}"])
+            if code is None:
+                return False, out
+            if code != 0:
+                return False, f"could not switch {output} {state}: {_last_line(out)}"
+        return True, (f"Picture switched {state} ({', '.join(outputs)}). "
+                      + ("The TV should put itself to sleep after a few minutes without a picture."
+                         if state == "off" else "The TV should wake when it sees the picture again."))
+
+    devices = cec_devices(cfg)
+    if not devices:
+        return False, "this Pi has no HDMI-control device (nothing like /dev/cec0 exists)"
+    action = "--image-view-on" if state == "on" else "--standby"
+    reasons = []
+    for device in devices:
+        worked, reason = cec_send(device, action, run)
+        if worked:
+            return True, f"TV switched {state} ({reason})"
+        reasons.append(reason)
+        if "not installed" in reason:
+            break
+    return False, "; ".join(reasons)
+
+
+def check_tv(cfg, run=_run):
+    """Plain-language report on whether the Pi can control the TV. Returns (worked, lines)."""
+    tv = cfg["tv"]
+    lines = [f"Method in the settings file: {tv['method']}"]
+    if tv.get("on_command") or tv.get("off_command"):
+        lines.append("The settings file has its own on/off commands, so there is nothing to check here.")
+        return True, lines
+    if tv["method"] == "screen":
+        outputs, problem = screen_outputs(cfg, run)
+        lines.append(f"Screens found: {', '.join(outputs)}" if outputs else f"Problem: {problem}")
+        return bool(outputs), lines
+    devices = cec_devices(cfg)
+    if not devices:
+        lines.append("Problem: this Pi has no HDMI-control device (nothing like /dev/cec0 exists).")
+        return False, lines
+    answered = False
+    for device in devices:
+        worked, reason = cec_send(device, "--poll", run)
+        lines.append(f"  {'[ OK ]' if worked else '[ .. ]'} {device}: {reason}")
+        answered = answered or worked
+    if answered:
+        lines.append("The TV is listening. 'tv off' and 'tv on' should work.")
+    elif any("did not answer" in line for line in lines):
+        lines += ["The TV is connected but ignoring the Pi. Turn on HDMI control in the TV's menu",
+                  "(LG calls it SIMPLINK), then run this check again. If the TV has no such setting,",
+                  'change "method" to "screen" in the tv section of config.json.']
+    return answered, lines
 
 
 def _uptime_seconds():
@@ -520,6 +630,7 @@ class TvScheduler:
         self.on_at = parse_hhmm(cfg["tv"]["on_at"])
         self.off_at = parse_hhmm(cfg["tv"]["off_at"])
         self.last = None
+        self.failures = 0
         try:
             self.last = json.loads(self.path.read_text())["state"]
         except (OSError, ValueError, KeyError):
@@ -537,8 +648,13 @@ class TvScheduler:
         if wanted == self.last:
             return None
         worked, message = switch_tv(self.cfg, wanted)
-        (log.info if worked else log.warning)("TV schedule: %s", message)
-        self.last = wanted            # do not retry every few seconds if the TV ignores us
+        (log.info if worked else log.warning)("TV schedule (%s): %s", wanted, message)
+        if not worked:
+            self.failures += 1
+            if self.failures < 3:     # try again on the next two ticks, then leave it until the next switch time
+                return False
+        self.failures = 0
+        self.last = wanted
         try:
             _write_private(self.path, json.dumps({"state": wanted}).encode())
         except OSError:
@@ -668,6 +784,20 @@ def _write_private(path, data):
     os.replace(temp, path)
 
 
+def _keep_a_log_file(path):
+    """Also write what the helper does to a small file, so it can be read back later.
+
+    README: tail -n 50 cache/helper.log
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.handlers.RotatingFileHandler(path, maxBytes=500_000, backupCount=1, encoding="utf-8")
+    except OSError:
+        return
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S"))
+    logging.getLogger().addHandler(handler)
+
+
 def _require_calendar_tools():
     try:
         import icalendar            # noqa: F401
@@ -682,6 +812,7 @@ def _require_calendar_tools():
 def cmd_serve(args):
     _require_calendar_tools()
     cfg = load_config(args.config)
+    _keep_a_log_file(Path(args.cache) / "helper.log")
     app = App(cfg, args.cache)
     server = make_server(app)
     app.start_background_jobs()
@@ -726,7 +857,7 @@ def cmd_check(args):
     tv = cfg["tv"]
     if tv["enabled"]:
         print(f"\nTV: off at {tv['off_at']}, on at {tv['on_at']} (method: {tv['method']}). "
-              "Try it with:  python3 dashboard.py tv off")
+              "Test it with:  dashboard.py tv check")
     else:
         print("\nTV schedule: switched off in the settings.")
     print("\nAll good." if not problems else f"\n{problems} thing(s) need attention (see above).")
@@ -735,6 +866,10 @@ def cmd_check(args):
 
 def cmd_tv(args):
     cfg = load_config(args.config)
+    if args.state == "check":
+        worked, lines = check_tv(cfg)
+        print("\n".join(lines))
+        return 0 if worked else 1
     worked, message = switch_tv(cfg, args.state)
     print(message if worked else f"Could not switch the TV {args.state}: {message}")
     return 0 if worked else 1
@@ -748,8 +883,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("serve", help="start the helper (default)")
     sub.add_parser("check", help="test the settings and each calendar link")
-    tv = sub.add_parser("tv", help="switch the TV on or off now")
-    tv.add_argument("state", choices=["on", "off"])
+    tv = sub.add_parser("tv", help="switch the TV on or off now, or check that the Pi can control it")
+    tv.add_argument("state", choices=["on", "off", "check"])
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,

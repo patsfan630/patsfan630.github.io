@@ -198,15 +198,105 @@ class TvSchedule(unittest.TestCase):
         self.assertTrue(dashboard.tv_should_be_on(60, on, off))
         self.assertFalse(dashboard.tv_should_be_on(12 * 60, on, off))
 
-    def test_commands(self):
-        cfg = dashboard._merge(dashboard.DEFAULTS, {})
-        self.assertEqual(dashboard.tv_commands(cfg, "off")[-1],
-                         ["cec-ctl", "-d", "/dev/cec0", "--to", "0", "--standby"])
-        self.assertEqual(dashboard.tv_commands(cfg, "on")[-1][-1], "--image-view-on")
-        cfg["tv"]["method"] = "screen"
-        self.assertEqual(dashboard.tv_commands(cfg, "off"), [["wlr-randr", "--output", "HDMI-A-1", "--off"]])
-        cfg["tv"]["off_command"] = "echo off"
-        self.assertEqual(dashboard.tv_commands(cfg, "off"), [["sh", "-c", "echo off"]])
+    # What the HDMI-control tool prints, taken from its own message texts (v4l-utils 1.26).
+    INTRO = "Driver Info:\n\tPhysical Address           : 1.0.0.0\n\tLogical Address          : 4 (Playback Device 1)\n"
+    UNPLUGGED = "Driver Info:\n\tPhysical Address           : f.f.f.f\n"
+    ANSWERED = "Transmit from Playback Device 1 to TV (4 to 0):\nSTANDBY (0x36)\n\tSequence: 12 Tx Timestamp: 865.441s\n"
+    IGNORED = ("Transmit from Playback Device 1 to TV (4 to 0):\nSTANDBY (0x36)\n"
+               "\tSequence: 12 Tx Timestamp: 865.441s Tx, Not Acknowledged (1), Max Retries\n")
+
+    def fake(self, sockets):
+        """A stand-in for the TV: `sockets` maps a device to (introduction, answer)."""
+        calls = []
+
+        def run(command, timeout=20):
+            calls.append(command)
+            if command[0] == "wlr-randr":
+                if len(command) == 1:
+                    return 0, 'HDMI-A-1 "LG Electronics TV (HDMI-A-1)"\n  Enabled: yes\n  Modes:\n    1920x1080 px\nHDMI-A-2 "none"\n  Enabled: no\n'
+                return 0, ""
+            intro, answer = sockets[command[2]]
+            return 0, intro if "--playback" in command else answer
+        return run, calls
+
+    def cfg(self, **tv):
+        return dashboard._merge(dashboard.DEFAULTS, {"tv": tv})
+
+    def test_tv_that_answers_counts_as_switched(self):
+        run, calls = self.fake({"/dev/cec0": (self.INTRO, self.ANSWERED)})
+        worked, message = dashboard.switch_tv(self.cfg(cec_device="/dev/cec0"), "off", run)
+        self.assertTrue(worked)
+        self.assertIn("TV switched off", message)
+        self.assertEqual(calls[-1], ["cec-ctl", "-d", "/dev/cec0", "-s", "--to", "0", "--standby"])
+        dashboard.switch_tv(self.cfg(cec_device="/dev/cec0"), "on", run)
+        self.assertEqual(calls[-1][-1], "--image-view-on")
+
+    def test_tv_that_ignores_the_signal_is_reported_not_called_a_success(self):
+        run, _ = self.fake({"/dev/cec0": (self.INTRO, self.IGNORED)})
+        worked, message = dashboard.switch_tv(self.cfg(cec_device="/dev/cec0"), "off", run)
+        self.assertFalse(worked)
+        self.assertIn("did not answer", message)
+
+    def test_both_hdmi_sockets_are_tried(self):
+        run, calls = self.fake({"/dev/cec0": (self.UNPLUGGED, ""), "/dev/cec1": (self.INTRO, self.ANSWERED)})
+        real = dashboard.cec_devices
+        dashboard.cec_devices = lambda cfg: ["/dev/cec0", "/dev/cec1"]
+        try:
+            worked, message = dashboard.switch_tv(self.cfg(), "off", run)
+            self.assertTrue(worked)
+            self.assertIn("/dev/cec1", message)
+            self.assertNotIn(["cec-ctl", "-d", "/dev/cec0", "-s", "--to", "0", "--standby"], calls)
+
+            ok, lines = dashboard.check_tv(self.cfg(), run)
+            self.assertTrue(ok)
+            self.assertIn("no screen is plugged into", "\n".join(lines))
+            self.assertIn("The TV is listening", "\n".join(lines))
+
+            run, _ = self.fake({"/dev/cec0": (self.INTRO, self.IGNORED), "/dev/cec1": (self.UNPLUGGED, "")})
+            ok, lines = dashboard.check_tv(self.cfg(), run)
+            self.assertFalse(ok)
+            self.assertIn("SIMPLINK", "\n".join(lines))
+
+            dashboard.cec_devices = lambda cfg: []
+            worked, message = dashboard.switch_tv(self.cfg(), "off", run)
+            self.assertFalse(worked)
+            self.assertIn("no HDMI-control device", message)
+        finally:
+            dashboard.cec_devices = real
+
+    def test_missing_program_and_named_device(self):
+        self.assertEqual(dashboard.cec_devices(self.cfg(cec_device="/dev/cec1")), ["/dev/cec1"])
+        worked, message = dashboard.switch_tv(self.cfg(cec_device="/dev/cec0"), "off",
+                                              lambda c, timeout=20: (None, "the program 'cec-ctl' is not installed"))
+        self.assertFalse(worked)
+        self.assertIn("not installed", message)
+
+    def test_screen_method_finds_the_screens_itself(self):
+        run, calls = self.fake({})
+        worked, message = dashboard.switch_tv(self.cfg(method="screen"), "off", run)
+        self.assertTrue(worked)
+        self.assertIn(["wlr-randr", "--output", "HDMI-A-1", "--off"], calls)
+        self.assertIn(["wlr-randr", "--output", "HDMI-A-2", "--off"], calls)
+        run, calls = self.fake({})
+        dashboard.switch_tv(self.cfg(method="screen", screen_output="HDMI-A-2"), "on", run)
+        self.assertEqual(calls, [["wlr-randr", "--output", "HDMI-A-2", "--on"]])
+
+    def test_own_commands_from_the_settings_file(self):
+        worked, message = dashboard.switch_tv(self.cfg(off_command="true"), "off")
+        self.assertTrue(worked)
+        worked, message = dashboard.switch_tv(self.cfg(off_command="echo nope; false"), "off")
+        self.assertFalse(worked)
+        self.assertIn("nope", message)
+
+    def test_scheduler_retries_a_failed_switch_three_times_then_waits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "calls.txt"
+            cfg = self.cfg(off_command=f"echo off >> {marker}; false", on_command=f"echo on >> {marker}")
+            tv = dashboard.TvScheduler(cfg, tmp)
+            tv.last = "on"
+            for second in range(0, 200, 20):
+                tv.tick(datetime(2026, 12, 22, 22, 30 + second // 60, second % 60, tzinfo=NY))
+            self.assertEqual(marker.read_text().split(), ["off", "off", "off"])
 
     def test_scheduler_only_acts_when_the_schedule_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
