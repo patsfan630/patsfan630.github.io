@@ -31,41 +31,43 @@ Not included yet (step 2): the dinner strip and the shopping list.
 ## Setting it up on the Pi
 
 You need the Pi connected to the internet, and a keyboard (or remote access)
-for this one-time setup. Open the **Terminal** on the Pi and paste these
-lines one at a time.
+for this one-time setup. Open the **Terminal** on the Pi. Each grey box below
+is one single line: paste it, press **Enter**, and wait for it to finish before
+pasting the next one.
 
 1. Download the project:
 
    ```
-   cd ~
-   git clone https://github.com/patsfan630/patsfan630.github.io.git
+   git clone https://github.com/patsfan630/patsfan630.github.io.git ~/patsfan630.github.io
    ```
 
 2. Run the setup. It asks for the Pi's password once.
 
    ```
-   cd ~/patsfan630.github.io/dashboard
-   ./install.sh --kiosk
+   ~/patsfan630.github.io/dashboard/install.sh --kiosk
    ```
 
    `--kiosk` makes the Pi open the dashboard full-screen every time it starts.
    Leave it off (`./install.sh`) if your Pi already opens a browser by itself,
    and change that browser's address to `http://localhost:8080` instead.
 
-3. Add your calendar links (see the next section), then check them:
+3. Open the settings file and add your calendar links (see the next section):
 
    ```
    nano ~/patsfan630.github.io/dashboard/config.json
-   ~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py check
    ```
 
    In `nano`, save with **Ctrl+O** then **Enter**, and leave with **Ctrl+X**.
-   The check prints one line per calendar saying whether it loaded.
 
-4. Apply the settings and restart the Pi:
+4. Check the links. This prints one line per calendar saying whether it loaded:
 
    ```
-   systemctl --user restart family-dashboard
+   ~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py check
+   ```
+
+5. Restart the Pi so everything starts fresh:
+
+   ```
    sudo reboot
    ```
 
@@ -104,10 +106,16 @@ Once the private links are working you can switch the calendars back to
 
 ### Checking the TV switches off and on
 
+Switch the TV off:
+
 ```
-cd ~/patsfan630.github.io/dashboard
-.venv/bin/python dashboard.py tv off
-.venv/bin/python dashboard.py tv on
+~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py tv off
+```
+
+Then back on:
+
+```
+~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py tv on
 ```
 
 - If nothing happens, turn on HDMI control in the TV's own settings menu. TV
@@ -142,7 +150,7 @@ After changing a setting, run `systemctl --user restart family-dashboard`.
   GitHub, and the screen reloads on its own.
 - **To see what the helper is doing:** `journalctl --user -u family-dashboard -n 50`
 - **The marker says "Helper program not responding":** it restarts itself within
-  a few seconds. If it stays that way, run the `check` command from step 3; it
+  a few seconds. If it stays that way, run the `check` command from step 4; it
   explains what is wrong with the settings file.
 - **The marker says a calendar can't load:** its link was probably reset or
   mistyped. Copy it again from Google Calendar.

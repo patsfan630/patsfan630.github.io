@@ -97,7 +97,7 @@ DESKTOP
     echo "  The dashboard will open full-screen the next time the Pi starts."
   fi
 else
-  echo "  Skipped. Run './install.sh --kiosk' if you want the Pi to open the dashboard by itself,"
+  echo "  Skipped. Run this again with --kiosk at the end if you want the Pi to open the dashboard by itself,"
   echo "  or point your existing start-up browser at http://localhost:8080"
 fi
 
