@@ -253,6 +253,25 @@ class Settings(unittest.TestCase):
             with self.assertRaises(dashboard.ConfigError):
                 dashboard.load_config(Path(tmp) / "missing.json")
 
+    def test_typo_message_points_at_the_line_above_and_hides_links(self):
+        broken = ('{\n  "calendars": [\n'
+                  '    { "name": "Family", "url": "https://calendar.example/private-SECRET123/basic.ics" }\n'
+                  '  ],\n\n  "weather": {\n    "latitude": 40.88\n    "longitude": -73.91\n  }\n}\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(dashboard.ConfigError) as caught:
+                dashboard.load_config(self.write(tmp, broken))
+            message = str(caught.exception)
+            self.assertIn("line 7 is missing a comma", message)
+            self.assertIn('line 7:  "latitude": 40.88', message)
+            self.assertIn('line 8:  "longitude": -73.91', message)
+
+            missing_bracket = broken.replace("  ],\n", "  \n").replace("40.88\n", "40.88,\n")
+            with self.assertRaises(dashboard.ConfigError) as caught:
+                dashboard.load_config(self.write(tmp, missing_bracket))
+            message = str(caught.exception)
+            self.assertIn("(link hidden)", message)
+            self.assertNotIn("SECRET123", message)
+
     def test_placeholder_links(self):
         self.assertTrue(dashboard.is_placeholder("PASTE-PRIVATE-LINK-HERE"))
         self.assertTrue(dashboard.is_placeholder(""))

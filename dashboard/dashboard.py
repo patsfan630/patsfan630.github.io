@@ -26,6 +26,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -117,6 +118,34 @@ def is_placeholder(url):
     return not url or "PASTE" in url.upper() or url.startswith("<")
 
 
+def _explain_typo(text, exc):
+    """Point at the two lines where a typo in config.json most likely is.
+
+    The file reader only notices a missing comma when it reaches the *next*
+    line, so the line it names is often fine and the one above needs fixing.
+    Calendar links are hidden so the message is safe to share.
+    """
+    lines = text.splitlines()
+
+    def show(number):
+        line = re.sub(r'(https?|webcal)://[^"\s]*', "(link hidden)", lines[number - 1]).rstrip()
+        return f"  line {number}:  {line[:110].strip()}"
+
+    named = min(max(exc.lineno, 1), max(len(lines), 1))
+    above = named - 1
+    while above >= 1 and not lines[above - 1].strip():
+        above -= 1
+    message = f"The settings file has a typo at or just above line {named}: {exc.msg}.\n"
+    if "delimiter" in exc.msg and above >= 1:
+        message += (f"Most likely line {above} is missing a comma at its end "
+                    "(every line in a group ends with a comma except the last one).\n")
+    else:
+        message += "Check for a missing or extra comma, quote mark or bracket.\n"
+    if lines:
+        message += "\n".join(show(n) for n in ([above] if above >= 1 else []) + [named])
+    return message
+
+
 def load_config(path=DEFAULT_CONFIG):
     path = Path(path)
     if not path.exists():
@@ -124,13 +153,11 @@ def load_config(path=DEFAULT_CONFIG):
             f"Settings file not found: {path}\n"
             "Copy config.example.json to config.json and fill in your calendar links."
         )
+    text = path.read_text(encoding="utf-8")
     try:
-        user = json.loads(path.read_text(encoding="utf-8"))
+        user = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ConfigError(
-            f"The settings file has a typo near line {exc.lineno}: {exc.msg}.\n"
-            "Check for a missing comma or quote mark."
-        )
+        raise ConfigError(_explain_typo(text, exc))
     if not isinstance(user, dict):
         raise ConfigError("The settings file should start with { and end with }.")
     cfg = _merge(DEFAULTS, user)
