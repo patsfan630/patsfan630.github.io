@@ -55,7 +55,7 @@ body {
 /* ── page layout ─────────────────────────────────────────────────────── */
 .main { flex: 1; min-height: 0; display: flex; gap: 1.25rem; }
 .card { background: var(--surface); border-radius: 1rem; }
-.card-title { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); }
+.card-title { font-size: 1rem; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); }
 .side { width: 27rem; flex: none; display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; }
 
 /* ── calendar ────────────────────────────────────────────────────────── */
@@ -108,22 +108,23 @@ body {
 /* ── weather ─────────────────────────────────────────────────────────── */
 .wx { flex: none; padding: 1.25rem; }
 .wx-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.875rem; }
-.wx-place { font-size: 1rem; color: var(--muted); }
-.wx-now { display: flex; align-items: center; gap: 0.875rem; min-height: 4rem; margin-bottom: 1rem; }
-.wx-now svg { width: 3.5rem; height: 3.5rem; flex: none; }
-.wx-temp { font-size: 4rem; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
-.wx-desc { font-size: 1.375rem; font-weight: 500; line-height: 1.75rem; }
-.wx-feels { font-size: 1rem; line-height: 1.375rem; color: var(--muted); }
+.wx-place { font-size: 1.125rem; color: var(--muted); }
+.wx-now { display: flex; align-items: center; gap: 0.875rem; min-height: 4.75rem; margin-bottom: 1rem; }
+.wx-now > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.wx-now svg { width: 4rem; height: 4rem; flex: none; }
+.wx-temp { font-size: 4.75rem; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.wx-desc { font-size: 1.5rem; font-weight: 500; line-height: 1.875rem; }
+.wx-feels { font-size: 1.25rem; line-height: 1.625rem; color: var(--muted); }
 .wx-strip { display: grid; }
 .wx-strip.hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .wx-strip.days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wx-slot { text-align: center; }
-.wx-slot svg { display: block; width: 1.5rem; height: 1.5rem; margin: 0.25rem auto; }
-.wx-slot-name { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.125rem; color: var(--muted); }
-.wx-slot-temp { font-size: 1.25rem; font-weight: 500; line-height: 1.625rem; }
-.wx-slot-temp span { color: var(--muted); }
-.wx-strip.days .wx-slot-temp { font-size: 1.125rem; white-space: nowrap; }
-.wx-slot-rain { font-size: 0.875rem; line-height: 1.125rem; color: var(--muted); }
+.wx-slot svg { display: block; width: 1.75rem; height: 1.75rem; margin: 0.25rem auto; }
+.wx-slot-name { font-size: 1rem; font-weight: 600; letter-spacing: 0.02em; line-height: 1.25rem; color: var(--muted); white-space: nowrap; }
+.wx-slot-temp { font-size: 1.5rem; font-weight: 500; line-height: 1.875rem; }
+/* daily forecast: the high, with the low underneath */
+.wx-slot-low { font-size: 1.25rem; line-height: 1.5rem; color: var(--muted); }
+.wx-slot-rain { font-size: 1rem; line-height: 1.375rem; color: var(--muted); }
 .wx-slot-rain.likely { font-weight: 600; color: var(--rain); }
 .wx-rule { height: 1px; background: var(--border); margin: 0.875rem 0; }
 .wx-note { padding: 2rem 0; text-align: center; font-size: 1.125rem; color: var(--muted); }
