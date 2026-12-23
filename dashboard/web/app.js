@@ -108,11 +108,16 @@ async function loadStatus() {
   updateStatus();
 }
 
+let _calRetry = null;
 async function loadCalendar() {
   try { _calData = await getJSON('/api/calendar'); _helperOK = true; }
   catch (e) { _helperOK = false; }
   renderCalendar();
   updateStatus();
+  // Just after the Pi starts, the helper may still be fetching: look again soon rather than in a minute.
+  const waiting = !_calData || (_calData.configured > 0 && !_calData.updated);
+  clearTimeout(_calRetry);
+  if (waiting) _calRetry = setTimeout(loadCalendar, 10 * 1000);
 }
 
 async function loadWeather() {

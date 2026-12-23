@@ -304,7 +304,7 @@ class CalendarStore:
         self.lock = threading.Lock()
         self.state = []     # one entry per calendar: raw file, when it was fetched, last error
         for index, cal in enumerate(cfg["calendars"]):
-            entry = {"cal": cal, "raw": None, "fetched": None, "error": None,
+            entry = {"cal": cal, "raw": None, "fetched": None, "error": None, "events": None, "window": None,
                      "path": self.cache_dir / f"calendar-{index}-{_short_hash(cal['url'])}.ics"}
             if is_placeholder(cal["url"]):
                 entry["error"] = "not set up yet"
@@ -314,42 +314,65 @@ class CalendarStore:
             self.state.append(entry)
 
     def refresh(self):
-        today = datetime.now(self.tz).date()
-        start, end = week_window(today)
+        """Fetch every calendar. Returns True when all of them loaded."""
+        window = week_window(datetime.now(self.tz).date())
+        all_ok = True
         for entry in self.state:
             cal = entry["cal"]
             if is_placeholder(cal["url"]):
                 continue
             try:
                 raw = fetch_url(cal["url"])
-                expand_calendar(raw, self.tz, start, end)       # make sure it really is a calendar
+                # Reading the file here also proves it really is a calendar.
+                events = expand_calendar(raw, self.tz, *window, cal["name"], cal["color"])
             except Exception as exc:                            # keep showing the last good copy
                 reason = describe_error(exc)
                 log.warning("Calendar '%s': %s", cal["name"], reason)
                 with self.lock:
                     entry["error"] = reason
+                all_ok = False
                 continue
             with self.lock:
                 entry["raw"], entry["fetched"], entry["error"] = raw, time.time(), None
+                entry["events"], entry["window"] = events, window
             _write_private(entry["path"], raw)
+        return all_ok
+
+    def _events(self, entry, window):
+        """This calendar's events for the two weeks on screen.
+
+        Reading a large calendar file takes a moment, so the result is kept and
+        only worked out again when the file or the week changes.
+        """
+        with self.lock:
+            if entry.get("window") == window and entry.get("events") is not None:
+                return entry["events"]
+            raw = entry["raw"]
+        if raw is None:
+            return []
+        cal = entry["cal"]
+        events = expand_calendar(raw, self.tz, *window, cal["name"], cal["color"])
+        with self.lock:
+            if entry["raw"] is raw:
+                entry["events"], entry["window"] = events, window
+        return events
 
     def snapshot(self):
         """What the page asks for: every event in this week and next week."""
         today = datetime.now(self.tz).date()
         start, end = week_window(today)
         events, sources = [], []
-        with self.lock:
-            entries = [dict(e) for e in self.state]
-        for entry in entries:
-            cal = entry["cal"]
+        for live in self.state:
+            cal = live["cal"]
             count = 0
-            if entry["raw"] is not None:
-                try:
-                    found = expand_calendar(entry["raw"], self.tz, start, end, cal["name"], cal["color"])
-                    events.extend(found)
-                    count = len(found)
-                except Exception as exc:
-                    entry["error"] = entry["error"] or describe_error(exc)
+            with self.lock:
+                entry = {"error": live["error"], "fetched": live["fetched"]}
+            try:
+                found = self._events(live, (start, end))
+                events.extend(found)
+                count = len(found)
+            except Exception as exc:
+                entry["error"] = entry["error"] or describe_error(exc)
             sources.append({
                 "name": cal["name"],
                 "ok": entry["error"] is None,
@@ -413,10 +436,11 @@ class WeatherStore:
             log.warning("Weather: %s", reason)
             with self.lock:
                 self.error = reason
-            return
+            return False
         with self.lock:
             self.data, self.fetched, self.error = data, time.time(), None
         _write_private(self.path, raw)
+        return True
 
     def snapshot(self):
         with self.lock:
@@ -555,20 +579,37 @@ class App:
         }
 
     def start_background_jobs(self):
-        _repeat("calendars", self.calendars.refresh, self.cfg["calendar"]["refresh_minutes"] * 60)
-        _repeat("weather", self.weather.refresh, self.cfg["weather"]["refresh_minutes"] * 60)
+        _repeat("calendars", self.calendars.refresh, self.cfg["calendar"]["refresh_minutes"] * 60, retry=True)
+        _repeat("weather", self.weather.refresh, self.cfg["weather"]["refresh_minutes"] * 60, retry=True)
         if self.tv:
             _repeat("tv", self.tv.tick, 20)
 
 
-def _repeat(name, job, every_seconds):
+def next_wait(succeeded, failures, every_seconds, first_retry=15):
+    """How long to wait before the next fetch, and the new count of failures in a row.
+
+    After a failure (typically the Pi starting up before the Wi-Fi is connected)
+    try again soon: after 15 seconds, then 30, then 60 and so on, never slower
+    than the normal schedule. One success puts things back on the normal schedule.
+    """
+    if succeeded:
+        return max(5, every_seconds), 0
+    wait = min(first_retry * (2 ** min(failures, 10)), max(5, every_seconds))
+    return wait, failures + 1
+
+
+def _repeat(name, job, every_seconds, retry=False):
     def loop():
+        failures = 0
         while True:
+            succeeded = True
             try:
-                job()
+                succeeded = job() is not False or not retry
             except Exception:
                 log.exception("Background job '%s' hit a problem; it will try again", name)
-            time.sleep(max(5, every_seconds))
+                succeeded = not retry
+            wait, failures = next_wait(succeeded, failures, every_seconds)
+            time.sleep(wait)
     threading.Thread(target=loop, name=name, daemon=True).start()
 
 
