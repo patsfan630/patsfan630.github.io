@@ -108,11 +108,16 @@ async function loadStatus() {
   updateStatus();
 }
 
+let _calRetry = null;
 async function loadCalendar() {
   try { _calData = await getJSON('/api/calendar'); _helperOK = true; }
   catch (e) { _helperOK = false; }
   renderCalendar();
   updateStatus();
+  // Just after the Pi starts, the helper may still be fetching: look again soon rather than in a minute.
+  const waiting = !_calData || (_calData.configured > 0 && !_calData.updated);
+  clearTimeout(_calRetry);
+  if (waiting) _calRetry = setTimeout(loadCalendar, 10 * 1000);
 }
 
 async function loadWeather() {
@@ -306,11 +311,15 @@ function renderCalendar() {
       el.style.background = safeColor(p.ev.color);
       const time = document.createElement('b');
       time.textContent = p.isStart ? shortTime(p.startMinute) : 'until ' + shortTime(p.e);
-      el.append(time, ' ' + p.ev.title);         // plain text: a title can never break the page
+      const text = document.createElement('div');
+      text.className = 'cal-event-text';
+      text.append(time, ' ' + p.ev.title);       // plain text: a title can never break the page
+      el.appendChild(text);
       col.appendChild(el);
     }
     grid.appendChild(col);
   }
+  fitEventText();
   positionNowLine();
 
   // Message in place of the grid when there is nothing to show yet
@@ -319,6 +328,16 @@ function renderCalendar() {
   if (!_calData && !_helperOK) text = 'The dashboard’s helper program is not responding. It normally restarts itself within a minute.';
   else if (_calData && _calData.configured === 0) text = 'No calendars are set up yet. Add each calendar’s private link to the settings file (config.json) on the Pi.';
   msg.hidden = !text; msg.textContent = text;
+}
+
+// Show as many whole lines of each event's title as its block has room for.
+function fitEventText() {
+  for (const el of document.querySelectorAll('.cal-event:not(.short)')) {
+    const text = el.firstElementChild, style = getComputedStyle(el);
+    const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+    const room = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    if (lineHeight > 0) text.style.webkitLineClamp = Math.max(1, Math.floor((room + 1) / lineHeight));
+  }
 }
 
 function positionNowLine() {
@@ -436,9 +455,9 @@ function renderWeather() {
 ════════════════════════════════════════════════════════════════════════ */
 function fitSportsCard() {
   // The carried-over sports cards are sized in pixels; scale them with the screen.
-  $('scores-wrap').style.zoom = (window.innerWidth / 1920) * 1.15;
+  $('scores-wrap').style.zoom = window.innerWidth / 1920;
 }
-window.addEventListener('resize', fitSportsCard);
+window.addEventListener('resize', () => { fitSportsCard(); fitEventText(); });
 fitSportsCard();
 
 tick();

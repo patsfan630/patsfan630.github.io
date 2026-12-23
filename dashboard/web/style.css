@@ -56,7 +56,7 @@ body {
 .main { flex: 1; min-height: 0; display: flex; gap: 1.25rem; }
 .card { background: var(--surface); border-radius: 1rem; }
 .card-title { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); }
-.side { width: 31.25rem; flex: none; display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; }
+.side { width: 27rem; flex: none; display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; }
 
 /* ── calendar ────────────────────────────────────────────────────────── */
 .cal { flex: 1; min-width: 0; padding: 1rem 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -90,7 +90,10 @@ body {
 .cal-event { position: absolute; padding: 0.0625rem 0.375rem; border-radius: 0.375rem; color: #fff;
              font-size: 1rem; line-height: 1.25rem; overflow: hidden; overflow-wrap: anywhere; border: 1px solid var(--surface); }
 .cal-event b { font-weight: 600; white-space: nowrap; }
-.cal-event.short { padding-top: 0; padding-bottom: 0; white-space: nowrap; text-overflow: ellipsis; }
+/* The text is cut at a whole line (app.js works out how many lines fit), never through the middle of one. */
+.cal-event-text { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.cal-event.short { padding-top: 0; padding-bottom: 0; }
+.cal-event.short .cal-event-text { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .cal-event.from-before { border-top-left-radius: 0; border-top-right-radius: 0; }
 .cal-event.runs-on { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 
@@ -103,10 +106,10 @@ body {
 .cal-message[hidden] { display: none; }
 
 /* ── weather ─────────────────────────────────────────────────────────── */
-.wx { flex: none; padding: 1.25rem 1.5rem; }
+.wx { flex: none; padding: 1.25rem; }
 .wx-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.875rem; }
 .wx-place { font-size: 1rem; color: var(--muted); }
-.wx-now { display: flex; align-items: center; gap: 1rem; height: 4rem; margin-bottom: 1rem; }
+.wx-now { display: flex; align-items: center; gap: 0.875rem; min-height: 4rem; margin-bottom: 1rem; }
 .wx-now svg { width: 3.5rem; height: 3.5rem; flex: none; }
 .wx-temp { font-size: 4rem; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
 .wx-desc { font-size: 1.375rem; font-weight: 500; line-height: 1.75rem; }
@@ -119,13 +122,14 @@ body {
 .wx-slot-name { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; line-height: 1.125rem; color: var(--muted); }
 .wx-slot-temp { font-size: 1.25rem; font-weight: 500; line-height: 1.625rem; }
 .wx-slot-temp span { color: var(--muted); }
+.wx-strip.days .wx-slot-temp { font-size: 1.125rem; white-space: nowrap; }
 .wx-slot-rain { font-size: 0.875rem; line-height: 1.125rem; color: var(--muted); }
 .wx-slot-rain.likely { font-weight: 600; color: var(--rain); }
 .wx-rule { height: 1px; background: var(--border); margin: 0.875rem 0; }
 .wx-note { padding: 2rem 0; text-align: center; font-size: 1.125rem; color: var(--muted); }
 
 /* ── sports (the cards themselves are styled in sports.css) ──────────── */
-.sports { flex: 1; min-height: 0; padding: 1.25rem 1.5rem; display: flex; flex-direction: column; overflow: hidden; }
+.sports { flex: 1; min-height: 0; padding: 1.25rem; display: flex; flex-direction: column; overflow: hidden; }
 .sports-head { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
 #carousel-dots { display: flex; gap: 0.375rem; align-items: center; }
 #carousel-dots .carousel-dot { width: 0.5rem; height: 0.5rem; border: 0; cursor: default; }

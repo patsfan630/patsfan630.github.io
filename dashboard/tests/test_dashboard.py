@@ -224,6 +224,46 @@ class TvSchedule(unittest.TestCase):
                 self.assertEqual(again.last, "on")
 
 
+class Refreshing(unittest.TestCase):
+    def test_failures_are_retried_soon_then_back_to_normal(self):
+        waits, failures = [], 0
+        for outcome in (False, False, False, False, False, False, True, True, False):
+            wait, failures = dashboard.next_wait(outcome, failures, 300)
+            waits.append(wait)
+        self.assertEqual(waits, [15, 30, 60, 120, 240, 300, 300, 300, 15])
+
+    def test_calendar_files_are_read_once_not_on_every_request(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ics = Path(tmp) / "family.ics"
+            ics.write_bytes(SAMPLE)
+            cfg = dashboard._merge(dashboard.DEFAULTS, {"tv": {"enabled": False}})
+            cfg["calendars"] = [{"name": "Family", "url": ics.as_uri(), "color": "#7B1FA2"}]
+            store = dashboard.CalendarStore(cfg, Path(tmp) / "cache")
+            calls, real = [], dashboard.expand_calendar
+            dashboard.expand_calendar = lambda *a, **k: (calls.append(1), real(*a, **k))[1]
+            try:
+                self.assertEqual(store.snapshot()["events"], [])       # nothing fetched yet
+                self.assertTrue(store.refresh())
+                first = store.snapshot()
+                for _ in range(5):
+                    self.assertEqual(store.snapshot()["events"], first["events"])
+                self.assertEqual(len(calls), 1)
+                self.assertGreater(len(first["events"]), 0)
+                self.assertEqual(first["events"][0]["calendar"], "Family")
+
+                ics.unlink()                                             # link breaks
+                self.assertFalse(store.refresh())
+                self.assertEqual(store.snapshot()["events"], first["events"])
+
+                restarted = dashboard.CalendarStore(cfg, Path(tmp) / "cache")   # saved copy, read once
+                calls.clear()
+                for _ in range(3):
+                    self.assertEqual(restarted.snapshot()["events"], first["events"])
+                self.assertEqual(len(calls), 1)
+            finally:
+                dashboard.expand_calendar = real
+
+
 class Settings(unittest.TestCase):
     def write(self, tmp, payload):
         path = Path(tmp) / "config.json"
@@ -252,6 +292,25 @@ class Settings(unittest.TestCase):
                 self.assertIn(expect, str(caught.exception))
             with self.assertRaises(dashboard.ConfigError):
                 dashboard.load_config(Path(tmp) / "missing.json")
+
+    def test_typo_message_points_at_the_line_above_and_hides_links(self):
+        broken = ('{\n  "calendars": [\n'
+                  '    { "name": "Family", "url": "https://calendar.example/private-SECRET123/basic.ics" }\n'
+                  '  ],\n\n  "weather": {\n    "latitude": 40.88\n    "longitude": -73.91\n  }\n}\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(dashboard.ConfigError) as caught:
+                dashboard.load_config(self.write(tmp, broken))
+            message = str(caught.exception)
+            self.assertIn("line 7 is missing a comma", message)
+            self.assertIn('line 7:  "latitude": 40.88', message)
+            self.assertIn('line 8:  "longitude": -73.91', message)
+
+            missing_bracket = broken.replace("  ],\n", "  \n").replace("40.88\n", "40.88,\n")
+            with self.assertRaises(dashboard.ConfigError) as caught:
+                dashboard.load_config(self.write(tmp, missing_bracket))
+            message = str(caught.exception)
+            self.assertIn("(link hidden)", message)
+            self.assertNotIn("SECRET123", message)
 
     def test_placeholder_links(self):
         self.assertTrue(dashboard.is_placeholder("PASTE-PRIVATE-LINK-HERE"))
