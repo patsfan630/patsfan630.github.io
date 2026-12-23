@@ -106,25 +106,31 @@ Once the private links are working you can switch the calendars back to
 
 ### Checking the TV switches off and on
 
-Switch the TV off:
+First ask the helper whether the TV is listening:
+
+```
+~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py tv check
+```
+
+It tries each of the Pi's HDMI sockets and says, in plain words, whether the TV
+answered. Then switch the TV off:
 
 ```
 ~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py tv off
 ```
 
-Then back on:
+And back on:
 
 ```
 ~/patsfan630.github.io/dashboard/.venv/bin/python ~/patsfan630.github.io/dashboard/dashboard.py tv on
 ```
 
-- If nothing happens, turn on HDMI control in the TV's own settings menu. TV
-  makers each have their own name for it: Anynet+ (Samsung), Simplink (LG),
-  Bravia Sync (Sony), VIERA Link (Panasonic).
-- If the Pi is plugged into its second HDMI socket, set `"cec_device": "/dev/cec1"`
-  in the `tv` section of `config.json`.
-- If the TV still ignores it, set `"method": "screen"` instead. The Pi then
-  stops sending a picture at night and most TVs put themselves to sleep.
+- **"The TV did not answer":** turn on HDMI control in the TV's own settings
+  menu, then run the check again. TV makers each have their own name for it:
+  SIMPLINK (LG), Anynet+ (Samsung), Bravia Sync (Sony), VIERA Link (Panasonic).
+- **The TV has no such setting, or still ignores the Pi:** set `"method": "screen"`
+  in the `tv` section of `config.json`. The Pi then stops sending a picture at
+  night and most TVs put themselves to sleep after a few minutes.
 - Anyone can still turn the TV on with the remote at night. It stays on until
   the next scheduled switch-off.
 
@@ -140,6 +146,7 @@ Then back on:
 | `tv.on_at`, `tv.off_at` | When the TV switches on and off | 07:00 and 22:30 |
 | `tv.enabled` | Set to `false` to leave the TV alone | `true` |
 | `tv.method` | `cec` (HDMI control) or `screen` (stop sending a picture) | `cec` |
+| `tv.cec_device` | Which HDMI socket to signal through, e.g. `/dev/cec1` | `auto` (tries each) |
 | `timezone` | Timezone used for everything on screen | America/New_York |
 
 After changing a setting, run `systemctl --user restart family-dashboard`.
@@ -148,7 +155,8 @@ After changing a setting, run `systemctl --user restart family-dashboard`.
 
 - **Updates** arrive by themselves within 30 minutes of being merged on
   GitHub, and the screen reloads on its own.
-- **To see what the helper is doing:** `journalctl --user -u family-dashboard -n 50`
+- **To see what the helper has been doing** (calendar fetches, TV switching):
+  `tail -n 50 ~/patsfan630.github.io/dashboard/cache/helper.log`
 - **The marker says "Helper program not responding":** it restarts itself within
   a few seconds. If it stays that way, run the `check` command from step 4; it
   explains what is wrong with the settings file.
