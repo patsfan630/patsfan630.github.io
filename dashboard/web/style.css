@@ -106,7 +106,8 @@ body {
 .cal-message[hidden] { display: none; }
 
 /* ── weather ─────────────────────────────────────────────────────────── */
-.wx { flex: none; padding: 1.25rem; }
+/* zoom shrinks everything inside the weather box by 10% (text, icons, spacing); its width stays the column's */
+.wx { flex: none; padding: 1.25rem; zoom: 0.9; }
 .wx-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.875rem; }
 .wx-place { font-size: 1.125rem; color: var(--muted); }
 .wx-now { display: flex; align-items: center; gap: 0.875rem; min-height: 4.75rem; margin-bottom: 1rem; }
