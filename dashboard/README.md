@@ -17,7 +17,12 @@ repository root), which is untouched and keeps working until you switch over.
   date if the calendar or weather stops refreshing.
 - **Keeps working through Wi-Fi drops.** The Pi keeps the last good copy of the
   calendar and weather and shows that until the connection returns.
-- **Weather card** with the next six hours and the next four days.
+- **Weather card** whose forecast alternates every 15 seconds between the next
+  six hours and the next four days.
+- **Shabbat box** showing the coming Shabbat's parsha, Friday's candle lighting
+  time and Saturday's havdalah time. It reads these from events already on the
+  calendar (an all-day "Parashat ..." entry, "Candle lighting" and "Havdalah"),
+  so it needs no setup, and it hides itself if the calendars have none.
 - **Sports cards** carried over unchanged from the original page: one card at a
   time, rotating every 30 seconds, each team shown only while in season
   (Red Sox, Patriots, Celtics, Bruins).
@@ -195,4 +200,5 @@ tests/                  python3 -m unittest discover -s tests
 - Private links and saved copies live in `config.json` and `cache/`, both
   git-ignored and readable only by the Pi's user. Error messages never include
   a calendar link.
-- Add `?time=20:05` to the address to preview the page at another time of day.
+- Add `?time=20:05` to the address to preview the page at another time of day,
+  and `&date=2026-12-26` for another day.
