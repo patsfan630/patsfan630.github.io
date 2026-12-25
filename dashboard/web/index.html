@@ -47,10 +47,32 @@
       </div>
     </section>
 
-    <!-- Right-hand side: weather on top, sports below -->
+    <!-- Right-hand side: weather on top, then Shabbat, then sports -->
     <aside class="side">
       <section class="card wx" id="wx" aria-label="Weather">
         <div class="wx-note">Loading weather&hellip;</div>
+      </section>
+
+      <!-- The coming Shabbat, read from events already on the calendar; hidden when there are none -->
+      <section class="card shabbat" id="shabbat" aria-label="Shabbat" hidden>
+        <div class="shabbat-head">
+          <h2 class="card-title">SHABBAT</h2>
+          <div class="shabbat-dates" id="shabbat-dates"></div>
+        </div>
+        <div class="shabbat-title" id="shabbat-title"></div>
+        <div class="shabbat-also" id="shabbat-also" hidden></div>
+        <div class="shabbat-times">
+          <div>
+            <div class="shabbat-label">CANDLE LIGHTING</div>
+            <div class="shabbat-time" id="shabbat-candles"></div>
+            <div class="shabbat-day" id="shabbat-candles-day"></div>
+          </div>
+          <div>
+            <div class="shabbat-label">HAVDALAH</div>
+            <div class="shabbat-time" id="shabbat-havdalah"></div>
+            <div class="shabbat-day" id="shabbat-havdalah-day"></div>
+          </div>
+        </div>
       </section>
 
       <section class="card sports" aria-label="Sports">

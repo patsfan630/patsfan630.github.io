@@ -127,7 +127,25 @@ body {
 .wx-slot-rain { font-size: 1rem; line-height: 1.375rem; color: var(--muted); }
 .wx-slot-rain.likely { font-weight: 600; color: var(--rain); }
 .wx-rule { height: 1px; background: var(--border); margin: 0.875rem 0; }
+/* the forecast area alternates between two views; both are the same height so nothing jumps */
+.wx-view { min-height: 10rem; }
+.wx-view[hidden] { display: none; }
+.wx-view-name { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.5rem; }
 .wx-note { padding: 2rem 0; text-align: center; font-size: 1.125rem; color: var(--muted); }
+
+/* ── Shabbat ─────────────────────────────────────────────────────────── */
+.shabbat { flex: none; padding: 1.25rem; }
+.shabbat[hidden] { display: none; }
+.shabbat-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
+.shabbat-dates { font-size: 1.125rem; color: var(--muted); }
+.shabbat-title { font-size: 2rem; font-weight: 600; line-height: 2.375rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.shabbat-also { font-size: 1.0625rem; line-height: 1.5rem; color: var(--muted); margin-top: 0.125rem; }
+.shabbat-also[hidden] { display: none; }
+.shabbat-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;
+                 margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--border); }
+.shabbat-label { font-size: 0.875rem; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); white-space: nowrap; }
+.shabbat-time { font-size: 2rem; font-weight: 500; line-height: 2.5rem; white-space: nowrap; }
+.shabbat-day { font-size: 1.0625rem; line-height: 1.375rem; color: var(--muted); }
 
 /* ── sports (the cards themselves are styled in sports.css) ──────────── */
 .sports { flex: 1; min-height: 0; padding: 1.25rem; display: flex; flex-direction: column; overflow: hidden; }

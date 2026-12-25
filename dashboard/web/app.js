@@ -21,11 +21,14 @@ const DAY_MS = 86400000;
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS3  = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, '0');
 
 // Optional "?time=20:05" on the address pretends it is that time of day (handy for previews).
+// "?date=2026-12-26" does the same for the day.
 const FAKE_TIME = (new URLSearchParams(location.search).get('time') || '').match(/^(\d{1,2}):(\d{2})$/);
+const FAKE_DATE = (new URLSearchParams(location.search).get('date') || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -47,6 +50,10 @@ function toNY(date) { return zoneParts(date); }          // name kept for sports
 function nowParts() {
   const p = zoneParts(new Date());
   if (FAKE_TIME) { p.h = +FAKE_TIME[1] % 24; p.min = +FAKE_TIME[2] % 60; }
+  if (FAKE_DATE) {
+    p.y = +FAKE_DATE[1]; p.mo = +FAKE_DATE[2]; p.d = +FAKE_DATE[3];
+    p.weekday = WEEKDAYS[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()];
+  }
   return p;
 }
 function hhmm(text) { const [h, m] = String(text).split(':').map(Number); return h * 60 + m; }
@@ -76,6 +83,7 @@ function tick() {
     const day = `${p.y}-${p.mo}-${p.d}`;
     if (day !== _lastDay) { _lastDay = day; _weekOffset = 0; renderCalendar(); renderWeather(); }
     else positionNowLine();
+    renderShabbat();
     updateStatus();
   }
 }
@@ -113,6 +121,7 @@ async function loadCalendar() {
   try { _calData = await getJSON('/api/calendar'); _helperOK = true; }
   catch (e) { _helperOK = false; }
   renderCalendar();
+  renderShabbat();
   updateStatus();
   // Just after the Pi starts, the helper may still be fetching: look again soon rather than in a minute.
   const waiting = !_calData || (_calData.configured > 0 && !_calData.updated);
@@ -445,8 +454,79 @@ function renderWeather() {
       `<div class="wx-head"><h2 class="card-title">WEATHER</h2><div class="wx-place"></div></div>`
     + `<div class="wx-now">${nowInfo.svg}<div class="wx-temp">${whole(cur.temperature_2m)}&deg;</div>`
     + `<div><div class="wx-desc">${nowInfo.label}</div><div class="wx-feels">Feels like ${whole(cur.apparent_temperature)}&deg;</div></div></div>`
-    + `<div class="wx-strip hours">${hoursHTML}</div><div class="wx-rule"></div><div class="wx-strip days">${daysHTML}</div>`;
+    + `<div class="wx-rule"></div>`
+    + `<div class="wx-view" data-view="0"><div class="wx-view-name">NEXT 6 HOURS</div><div class="wx-strip hours">${hoursHTML}</div></div>`
+    + `<div class="wx-view" data-view="1"><div class="wx-view-name">NEXT 4 DAYS</div><div class="wx-strip days">${daysHTML}</div></div>`;
   box.querySelector('.wx-place').textContent = _wxData.label || '';
+  showWeatherView();
+}
+
+// The forecast area takes turns: the next few hours, then the next few days.
+const WX_VIEW_SECONDS = 15;
+let _wxView = 0;
+function showWeatherView() {
+  for (const view of document.querySelectorAll('.wx-view')) view.hidden = Number(view.dataset.view) !== _wxView;
+}
+setInterval(() => { _wxView = _wxView ? 0 : 1; showWeatherView(); }, WX_VIEW_SECONDS * 1000);
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   SHABBAT BOX
+   Reads the coming Shabbat from events already on the calendar: the weekly
+   portion (an all-day "Parashat ..." entry on Saturday), "Candle lighting"
+   on Friday and "Havdalah" on Saturday. The box hides itself if the
+   calendars contain none of these.
+════════════════════════════════════════════════════════════════════════ */
+const PARSHA = /^\s*(parashat|parashas|parshat|parshas|parashah|parsha)\b/i;
+const CANDLES = /candle\s*lighting/i;
+const HAVDALAH = /havdalah/i;
+
+function findShabbat(events, now) {
+  const todayNum = dayNumber(now.y, now.mo, now.d), nowMinute = now.h * 60 + now.min;
+  const weekday = new Date(todayNum * DAY_MS).getUTCDay();
+  const timedOn = (day, pattern) => events.find(ev => !ev.allDay && pattern.test(ev.title) && parseDay(ev.start) === day);
+  const minuteOf = ev => (+ev.start.slice(11, 13)) * 60 + (+ev.start.slice(14, 16));
+
+  let saturday = todayNum + (6 - weekday);
+  // On Saturday, once havdalah has passed, look ahead to next week's Shabbat.
+  if (weekday === 6) {
+    const tonight = timedOn(saturday, HAVDALAH);
+    if (tonight && nowMinute >= minuteOf(tonight)) saturday += 7;
+  }
+  const friday = saturday - 1;
+  const candles = timedOn(friday, CANDLES), havdalah = timedOn(saturday, HAVDALAH);
+  const allDay = events.filter(ev => ev.allDay && parseDay(ev.start) <= saturday && parseDay(ev.end) > saturday);
+  const parsha = allDay.find(ev => PARSHA.test(ev.title));
+  if (!candles && !havdalah && !parsha) return null;
+
+  // Anything else that same calendar lists for the day (a holiday, Shabbat Mevarchim and so on).
+  const source = (parsha || candles || havdalah).calendar;
+  const others = allDay.filter(ev => ev !== parsha && ev.calendar === source).map(ev => ev.title);
+  const label = (day, evening) => day === todayNum ? evening : WEEKDAYS[new Date(day * DAY_MS).getUTCDay()];
+  const dayText = day => { const d = new Date(day * DAY_MS); return `${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCDate()}`; };
+  const timeText = ev => ev ? clock12(Math.floor(minuteOf(ev) / 60), minuteOf(ev) % 60) : '–';
+  return {
+    title: parsha ? parsha.title.trim() : (others.shift() || 'Shabbat'),
+    also: others.slice(0, 2).join(' · '),
+    dates: `${dayText(friday)} – ${dayText(saturday)}`,
+    candles: timeText(candles), candlesDay: label(friday, 'Tonight'),
+    havdalah: timeText(havdalah), havdalahDay: label(saturday, 'Tonight'),
+  };
+}
+
+function renderShabbat() {
+  const box = $('shabbat');
+  const found = findShabbat((_calData && _calData.events) || [], nowParts());
+  box.hidden = !found;
+  if (!found) return;
+  $('shabbat-dates').textContent = found.dates;
+  $('shabbat-title').textContent = found.title;
+  $('shabbat-also').textContent = found.also;
+  $('shabbat-also').hidden = !found.also;
+  $('shabbat-candles').textContent = found.candles;
+  $('shabbat-candles-day').textContent = found.candlesDay;
+  $('shabbat-havdalah').textContent = found.havdalah;
+  $('shabbat-havdalah-day').textContent = found.havdalahDay;
 }
 
 
