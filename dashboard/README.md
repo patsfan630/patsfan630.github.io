@@ -133,9 +133,11 @@ And back on:
 - **"The TV did not answer":** turn on HDMI control in the TV's own settings
   menu, then run the check again. TV makers each have their own name for it:
   SIMPLINK (LG), Anynet+ (Samsung), Bravia Sync (Sony), VIERA Link (Panasonic).
-- **The TV has no such setting, or still ignores the Pi:** set `"method": "screen"`
-  in the `tv` section of `config.json`. The Pi then stops sending a picture at
-  night and most TVs put themselves to sleep after a few minutes.
+- **The TV has no such setting, still ignores the Pi, or the screen is a
+  computer monitor:** set `"method": "screen"` in the `tv` section of
+  `config.json`. The Pi then sends the screen its power-saving signal at night,
+  which puts a monitor to sleep, and wakes it in the morning. A TV may show
+  "No signal" and stay lit instead.
 - Anyone can still turn the TV on with the remote at night. It stays on until
   the next scheduled switch-off.
 
@@ -150,7 +152,7 @@ And back on:
 | `display.light_from`, `display.dark_from` | When the daytime and evening looks start | 07:00 and 19:00 |
 | `tv.on_at`, `tv.off_at` | When the TV switches on and off | 07:00 and 22:30 |
 | `tv.enabled` | Set to `false` to leave the TV alone | `true` |
-| `tv.method` | `cec` (HDMI control) or `screen` (stop sending a picture) | `cec` |
+| `tv.method` | `cec` (HDMI control, for TVs) or `screen` (power-saving signal, for monitors) | `cec` |
 | `tv.cec_device` | Which HDMI socket to signal through, e.g. `/dev/cec1` | `auto` (tries each) |
 | `timezone` | Timezone used for everything on screen | America/New_York |
 

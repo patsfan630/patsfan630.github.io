@@ -74,7 +74,7 @@ DEFAULTS = {
         "enabled": True,
         "on_at": "07:00",
         "off_at": "22:30",
-        "method": "cec",          # "cec" (HDMI control) or "screen" (stop sending a picture)
+        "method": "cec",          # "cec" (HDMI control, TVs) or "screen" (power-saving signal, monitors)
         "cec_device": "auto",     # "auto" tries each HDMI socket; or name one, e.g. "/dev/cec1"
         "screen_output": "auto",  # "auto" finds the screen; or name one, e.g. "HDMI-A-1"
         "on_command": None,       # optional: replace the built-in commands
@@ -537,6 +537,36 @@ def screen_outputs(cfg, run=_run):
     return names, (None if names else "no screen was found")
 
 
+def switch_screen(cfg, state, run=_run, pause=time.sleep):
+    """The "screen" method: put the monitor to sleep, or wake it, from the Pi.
+
+    First choice is the screen's power-saving signal (the `wlopm` tool, the same
+    one Raspberry Pi's own screen-saver setting uses): the monitor sleeps but
+    stays connected, which wakes more reliably. If that tool is missing or
+    refuses, fall back to switching the picture output off and on.
+    """
+    named = str(cfg["tv"].get("screen_output") or "auto")
+    target = "*" if named == "auto" else named          # "*" means every screen
+    code, out = run(["wlopm", f"--{state}", target])
+    if code == 0:
+        if state == "on":           # a second nudge a few seconds later, for monitors slow to wake
+            pause(4)
+            run(["wlopm", "--on", target])
+        return True, ("Screen put to sleep" if state == "off" else "Screen woken") + " (power-saving signal)"
+    first_problem = out if code is None else _last_line(out)
+
+    outputs, problem = screen_outputs(cfg, run)
+    if problem:
+        return False, f"{first_problem}; and {problem}"
+    for output in outputs:
+        code, out = run(["wlr-randr", "--output", output, f"--{state}"])
+        if code is None:
+            return False, f"{first_problem}; and {out}"
+        if code != 0:
+            return False, f"could not switch {output} {state}: {_last_line(out)}"
+    return True, f"Picture switched {state} ({', '.join(outputs)})"
+
+
 def switch_tv(cfg, state, run=_run):
     """Switch the TV on or off. Returns (worked, message)."""
     tv = cfg["tv"]
@@ -551,18 +581,7 @@ def switch_tv(cfg, state, run=_run):
         return True, f"Ran the {state} command from the settings file"
 
     if tv["method"] == "screen":
-        outputs, problem = screen_outputs(cfg, run)
-        if problem:
-            return False, problem
-        for output in outputs:
-            code, out = run(["wlr-randr", "--output", output, f"--{state}"])
-            if code is None:
-                return False, out
-            if code != 0:
-                return False, f"could not switch {output} {state}: {_last_line(out)}"
-        return True, (f"Picture switched {state} ({', '.join(outputs)}). "
-                      + ("The TV should put itself to sleep after a few minutes without a picture."
-                         if state == "off" else "The TV should wake when it sees the picture again."))
+        return switch_screen(cfg, state, run)
 
     devices = cec_devices(cfg)
     if not devices:
@@ -587,8 +606,14 @@ def check_tv(cfg, run=_run):
         lines.append("The settings file has its own on/off commands, so there is nothing to check here.")
         return True, lines
     if tv["method"] == "screen":
+        code, out = run(["wlopm"])                      # with no instruction it just lists the screens
+        if code == 0 and out.strip():
+            lines.append("Power-saving signal available. Screens: " + "; ".join(l.strip() for l in out.strip().splitlines()))
+            return True, lines
+        lines.append(f"Power-saving signal not available ({out if code is None else _last_line(out)}).")
         outputs, problem = screen_outputs(cfg, run)
-        lines.append(f"Screens found: {', '.join(outputs)}" if outputs else f"Problem: {problem}")
+        lines.append(f"Will switch the picture off and on instead. Screens found: {', '.join(outputs)}"
+                     if outputs else f"Problem: {problem}")
         return bool(outputs), lines
     devices = cec_devices(cfg)
     if not devices:
