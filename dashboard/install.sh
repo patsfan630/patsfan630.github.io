@@ -21,7 +21,7 @@ echo "Step 1 of 5: installing system packages (you may be asked for your passwor
 sudo apt-get update -qq
 sudo apt-get install -y python3-venv git
 # Used to switch the TV on and off. Not fatal if one is missing on this system.
-for pkg in v4l-utils wlr-randr; do
+for pkg in v4l-utils wlr-randr wlopm; do
   sudo apt-get install -y "$pkg" >/dev/null 2>&1 || echo "  (could not install $pkg; the TV on/off feature may need it)"
 done
 

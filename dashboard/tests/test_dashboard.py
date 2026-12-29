@@ -271,15 +271,48 @@ class TvSchedule(unittest.TestCase):
         self.assertFalse(worked)
         self.assertIn("not installed", message)
 
-    def test_screen_method_finds_the_screens_itself(self):
+    def test_screen_method_prefers_the_power_saving_signal(self):
+        calls, pauses = [], []
+        run = lambda command, timeout=20: (calls.append(command), (0, "HDMI-A-1 on\n"))[1]
+        worked, message = dashboard.switch_screen(self.cfg(method="screen"), "off", run, pauses.append)
+        self.assertTrue(worked)
+        self.assertEqual(calls, [["wlopm", "--off", "*"]])
+        self.assertIn("put to sleep", message)
+
+        calls.clear()
+        worked, message = dashboard.switch_screen(self.cfg(method="screen"), "on", run, pauses.append)
+        self.assertTrue(worked)
+        self.assertEqual(calls, [["wlopm", "--on", "*"], ["wlopm", "--on", "*"]])     # woken, then nudged again
+        self.assertEqual(pauses, [4])
+
+        calls.clear()
+        dashboard.switch_screen(self.cfg(method="screen", screen_output="HDMI-A-2"), "off", run, pauses.append)
+        self.assertEqual(calls, [["wlopm", "--off", "HDMI-A-2"]])
+
+        ok, lines = dashboard.check_tv(self.cfg(method="screen"), run)
+        self.assertTrue(ok)
+        self.assertIn("HDMI-A-1 on", "\n".join(lines))
+
+    def test_screen_method_falls_back_to_switching_the_picture(self):
         run, calls = self.fake({})
-        worked, message = dashboard.switch_tv(self.cfg(method="screen"), "off", run)
+        base = run
+
+        def without_wlopm(command, timeout=20):
+            if command[0] == "wlopm":
+                calls.append(command)
+                return None, "the program 'wlopm' is not installed"
+            return base(command, timeout)
+        worked, message = dashboard.switch_tv(self.cfg(method="screen"), "off", without_wlopm)
         self.assertTrue(worked)
         self.assertIn(["wlr-randr", "--output", "HDMI-A-1", "--off"], calls)
         self.assertIn(["wlr-randr", "--output", "HDMI-A-2", "--off"], calls)
-        run, calls = self.fake({})
-        dashboard.switch_tv(self.cfg(method="screen", screen_output="HDMI-A-2"), "on", run)
-        self.assertEqual(calls, [["wlr-randr", "--output", "HDMI-A-2", "--on"]])
+        self.assertIn("Picture switched off", message)
+
+        nothing = lambda command, timeout=20: (None, f"the program '{command[0]}' is not installed")
+        worked, message = dashboard.switch_tv(self.cfg(method="screen"), "off", nothing)
+        self.assertFalse(worked)
+        self.assertIn("wlopm", message)
+        self.assertIn("wlr-randr", message)
 
     def test_own_commands_from_the_settings_file(self):
         worked, message = dashboard.switch_tv(self.cfg(off_command="true"), "off")
